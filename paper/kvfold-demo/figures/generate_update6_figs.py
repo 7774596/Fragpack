@@ -21,7 +21,7 @@ IMAGES = Path(__file__).resolve().parent.parent / "images"
 FIGURES = {
     "1": "KVFold_Fig1_Architecture",
     "2": "KVFold_Fig2_Encoding",
-    "3": "fig3_console_update6",
+    "3": "fig3_console_1202",
 }
 DPI = 400
 

@@ -2,7 +2,7 @@
 
 [**kvfold-demo/**](kvfold-demo/README.md) is the standalone manuscript package.
 Copy that directory to edit or build the paper on another machine. It contains
-the [four-page PDF](kvfold-demo/kvfold_1127.pdf), LaTeX source, bibliography,
+the [four-page PDF](kvfold-demo/kvfold_1202.pdf), LaTeX source, bibliography,
 and figure assets. From the repository root, `make -C paper` rebuilds the PDF.
 
 [evidence/](evidence/README.md) preserves the original experiment records and

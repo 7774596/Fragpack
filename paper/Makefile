@@ -1,7 +1,7 @@
 LATEXMK ?= latexmk
 SVG_PYTHON ?= /usr/bin/python3
 PACKAGE := kvfold-demo
-DOCUMENT := kvfold_1127
+DOCUMENT := kvfold_1202
 FIGURE_EXPORT := $(PACKAGE)/figures/generate_update6_figs.py
 
 .PHONY: all figures figure1 figure2 figure3
