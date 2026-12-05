@@ -1,0 +1,165 @@
+1
+00:00:00,000 --> 00:00:08,400
+Hello everyone, and welcome to our demo of KVFold, a
+lossless KV cache compression system for LLM agents.
+
+2
+00:00:08,400 --> 00:00:09,800
+Let's see how it works.
+
+3
+00:00:09,800 --> 00:00:20,933
+Multi-turn agents reuse long prefixes, yet
+BF16 KV takes 96 KB per token on Qwen3-30B-A3B.
+
+4
+00:00:20,933 --> 00:00:26,533
+GPU memory limits concurrency, while DRAM and NVMe limit history.
+
+5
+00:00:26,533 --> 00:00:35,033
+Instead of lossy quantization, KVFold stays bit-exact—keeping
+low bytes verbatim and coding high bytes with two-level
+
+6
+00:00:35,033 --> 00:00:38,933
+tables—shrinking KV to 71%.
+
+7
+00:00:38,933 --> 00:00:45,167
+KVFold plugs into unmodified vLLM and LMCache in two modes.
+
+8
+00:00:45,167 --> 00:00:51,200
+Pool mode compresses GPU pages with fused
+decode attention for higher concurrency.
+
+9
+00:00:51,200 --> 00:01:00,167
+Tier mode keeps native GPU pages and FlashAttention-3,
+compressing external tiers and restoring directly to GPU.
+
+10
+00:01:00,167 --> 00:01:01,533
+Let's try it live.
+
+11
+00:01:01,533 --> 00:01:12,067
+Here is our live console running Qwen3-4B in pool mode on
+one H800 GPU with LMCache DRAM, debugging a Python timeout.
+
+12
+00:01:12,067 --> 00:01:19,867
+First, Build starts cold, computing 534 tokens,
+spotting the missing timeout on client.acquire(),
+
+13
+00:01:19,867 --> 00:01:24,467
+and exporting compressed 128-token blocks to DRAM.
+
+14
+00:01:24,467 --> 00:01:27,967
+Next, Append adds a follow-up test prompt.
+
+15
+00:01:27,967 --> 00:01:39,067
+Of 656 tokens, 512 reuse compressed GPU blocks in teal,
+computing only the 22-token tail and 122 new tokens.
+
+16
+00:01:39,067 --> 00:01:44,000
+Edit early changes Python to TypeScript in block one.
+
+17
+00:01:44,000 --> 00:01:51,200
+Because attention is causal, downstream blocks
+invalidate, so all 534 tokens recompute.
+
+18
+00:01:51,200 --> 00:01:57,233
+To simulate eviction, Restore clears the GPU cache and replays our prompt.
+
+19
+00:01:57,233 --> 00:02:03,733
+In blue, 512 tokens return from DRAM,
+reproducing the exact client.acquire() diagnosis.
+
+20
+00:02:03,733 --> 00:02:18,133
+Opening the KV Inspector, one 128-token block shrinks
+from 18.00 MB of BF16 to 12.73 MB encoded, or 70.7%.
+
+21
+00:02:18,133 --> 00:02:30,567
+Before and after SHA-256 hashes match identically—zero
+mismatches across 36 layers and 576 records.
+
+22
+00:02:30,567 --> 00:02:39,967
+Now let's scale to multi-session AgentX
+runs on Qwen3-30B-A3B across two H800 GPUs.
+
+23
+00:02:39,967 --> 00:02:52,967
+Under a 54 GB per-GPU budget, pool mode expands
+capacity from 1.18M to 1.59M tokens—a 1.34× gain.
+
+24
+00:02:52,967 --> 00:03:02,267
+Queueing is low at S=8, but S=12 fills the
+raw pool and pushes TTFT to 5.16 seconds.
+
+25
+00:03:02,267 --> 00:03:14,567
+Pool mode cuts waiting from 1.5 to 0.4, TTFT to 1.76
+seconds, and lifts goodput to 15.7 requests per minute.
+
+26
+00:03:14,567 --> 00:03:20,700
+At S=16, pool mode delivers 2.5× the goodput.
+
+27
+00:03:20,700 --> 00:03:32,867
+External tiers already cache 93 to 94% here, isolating
+GPU memory, with pool mode's 1.3 GB reserve deducted.
+
+28
+00:03:32,867 --> 00:03:38,567
+Now we flip the bottleneck: S=8 with tight external storage.
+
+29
+00:03:38,567 --> 00:03:51,700
+Keeping native GPU pages and FlashAttention-3 with 400 GB
+DRAM and 640 GB NVMe, raw LMCache drops to 55% cached share.
+
+30
+00:03:51,700 --> 00:04:07,033
+Tier mode compresses KV to 71%, giving 1.4× larger tiers:
+cached share rebounds to 91%, DRAM hits jump from 36% to 59%,
+
+31
+00:04:07,033 --> 00:04:11,700
+and TTFT and goodput improve 2.9×.
+
+32
+00:04:11,700 --> 00:04:21,967
+At the 2 TB control point, overhead is minimal—both
+modes cache 94% and match at 15.1 requests per minute.
+
+33
+00:04:21,967 --> 00:04:30,167
+Anytime, attendees can open Details and
+Sources to inspect definitions or export JSON.
+
+34
+00:04:30,167 --> 00:04:40,000
+To wrap up, KVFold matches lossless compression to
+the bottleneck: pool mode adds 1.34× GPU capacity,
+
+35
+00:04:40,000 --> 00:04:46,200
+while tier mode gives 1.4× external capacity—both bit-exact.
+
+36
+00:04:46,200 --> 00:04:47,567
+Thanks for watching.
