@@ -1,6 +1,6 @@
 # KVFold demonstration manuscript
 
-Open [kvfold_1202.pdf](kvfold_1202.pdf) to read the paper. Copy this entire
+Open [kvfold_1206.pdf](kvfold_1206.pdf) to read the paper. Copy this entire
 directory, keeping the filenames and subdirectories intact, to edit or rebuild it.
 
 ## Build
@@ -8,14 +8,14 @@ directory, keeping the filenames and subdirectories intact, to edit or rebuild i
 Use a TeX installation with pdfLaTeX, BibTeX, latexmk, and the IEEEtran class
 and bibliography style. A full TeX Live installation includes these and the
 packages used by the manuscript. Run the following command in this directory
-to update `kvfold_1202.pdf`.
+to update `kvfold_1206.pdf`.
 
 ```sh
-latexmk -pdf -halt-on-error kvfold_1202.tex
+latexmk -pdf -halt-on-error kvfold_1206.tex
 ```
 
 For Overleaf, upload this directory's contents together, choose
-`kvfold_1202.tex` as the main document, and select pdfLaTeX.
+`kvfold_1206.tex` as the main document, and select pdfLaTeX.
 
 ## Figures
 

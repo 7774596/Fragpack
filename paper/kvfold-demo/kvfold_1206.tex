@@ -1,4 +1,5 @@
 \documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
 \usepackage[T1]{fontenc}
 \usepackage{microtype}
 \usepackage{booktabs}
@@ -7,15 +8,14 @@
 \usepackage{stfloats}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={KVFold: Expanding Cache Capacity for LLM Agents with Lossless Compression},
+            pdfauthor={Ziao Sheng, Wentao Zhu, Xinyi Luo, Peng Deng, Huiqi Hu, Xuan Zhou},
             pdfsubject={ICDE demonstration paper}}
 \title{KVFold: Expanding Cache Capacity for \mbox{LLM Agents} with Lossless Compression}
-\author{\IEEEauthorblockN{Working draft}
-\IEEEauthorblockA{Author information to be supplied}}
+\author{\IEEEauthorblockN{Ziao Sheng, Wentao Zhu, Xinyi Luo, Peng Deng, Huiqi Hu$^*$, Xuan Zhou}
+\IEEEauthorblockA{East China Normal University\\
+\{52315903002, wtzhu, xyluo, 52295903003\}@stu.ecnu.edu.cn, \{hqhu, xzhou\}@dase.ecnu.edu.cn}
+\thanks{$^*$Corresponding author.}}
 \raggedbottom
-% Consistent space around floats; keep the IEEE text size and margins.
-\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
-\setlength{\intextsep}{7pt}
 \begin{document}
 \bstctlcite{kvfoldBibControl}
 \maketitle
@@ -100,7 +100,7 @@ chunks as raw BF16.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.96\textwidth]{images/KVFold_Fig1_Architecture.pdf}
+\includegraphics[width=0.92\textwidth]{images/KVFold_Fig1_Architecture.pdf}
 \caption{KVFold integration across GPU memory, PCIe, and external cache tiers.
 (a)~Pool mode stores compressed shared-budget pages on the GPU and exports them
 unchanged to L1~DRAM and L2~NVMe. (b)~Tier mode retains native BF16 GPU pages
@@ -129,7 +129,7 @@ decompression stays loop-free.
 
 \begin{figure}[!b]
 \centering
-\includegraphics[width=0.97\columnwidth]{images/KVFold_Fig2_Encoding.pdf}
+\includegraphics[width=0.93\columnwidth]{images/KVFold_Fig2_Encoding.pdf}
 \caption{(a)~Two-level BF16 high-byte encoding in pool mode (3+4), where $P$
 and $E$ are calibrated primary and extended tables (tier mode uses 3+3 for
 register \texttt{PRMT} lookup). Raw patches store (slot, byte).
@@ -178,10 +178,9 @@ microbenchmarks and recovers BF16 KV bit for bit. Its attention outputs
 can differ slightly from FA3 within floating-point rounding precision because
 of the reduction order.
 
-% Queue Fig. 3 before the page break so IEEEtran places it at the top of Page 3.
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.94\textwidth]{images/fig3_console_1202.pdf}
+\includegraphics[width=0.90\textwidth]{images/fig3_console_1202.pdf}
 \caption{Composite of selected views from the KVFold Console.
 (1)~Live Qwen3-4B pool-mode interaction illustrating reused, restored, and
 computed 128-token prefix blocks alongside the KV Inspector (18.00~MB BF16 to
@@ -226,8 +225,6 @@ Including the scatter into GPU pages reduced throughput to 671~GB/s
 1,182~GB/s (70.9\%). In end-to-end tests, raw and tier modes produced
 identical greedy output tokens on Qwen3-30B-A3B and GLM-4-9B.
 
-% Keep natural paragraph spacing below the full-width console figure.
-\raggedbottom
 \section{Demonstration Plan}
 \label{sec:demo}
 In the KVFold Console (Fig.~\ref{fig:views}, panel~1), attendees run four
@@ -291,7 +288,6 @@ on average (vs.\ 11.1 in raw mode) and delivers 2.5$\times$ the goodput
 \caption{External history retention ($P{=}64$, $S{=}8$, 400~GB DRAM). Cached combines
 DRAM, NVMe, and GPU hits; TTFT is mean engine TTFT.}
 \label{tab:tiers}
-\small
 \setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
 \toprule
@@ -336,7 +332,9 @@ external cache is too small to retain the working set.
 \section*{AI-Generated Content Acknowledgement}
 We acknowledge the assistance of generative AI tools---specifically OpenAI's
 ChatGPT and Google's Gemini---in supporting our coding, visualization, and
-evaluation workflows. All AI-assisted work was supervised, verified, and
+evaluation workflows. These tools helped us draft plotting scripts for
+Figs.~\ref{fig:architecture}--\ref{fig:views} and evaluation scripts for
+Section~\ref{sec:demo}. All AI-assisted outputs were supervised, verified, and
 reviewed by the authors, who take full responsibility for the paper.
 
 \bibliographystyle{IEEEtran}
