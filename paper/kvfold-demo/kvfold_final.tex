@@ -34,8 +34,8 @@ capacity from 1.18M to 1.59M tokens (1.34$\times$) under a 54~GB per-GPU KV
 budget. External records occupy about 71\% of the raw BF16 size, yielding
 1.4$\times$ the effective tier capacity. In the live demo, attendees run a
 preset debugging workflow to inspect prefix reuse and check KV integrity
-after re-import. Recorded coding-agent sessions show how GPU capacity affects
-queueing and how external cache capacity affects history retention.
+after re-import. Recorded coding-agent sessions link GPU capacity to request
+queues and external cache capacity to history retention.
 \end{abstract}
 
 \section{Introduction}
@@ -44,9 +44,9 @@ states across generation steps and shared-prefix requests. This reuse is
 critical for LLM agents, whose multi-turn transcripts and subagent calls share
 long contexts. Retaining these states, however, demands substantial capacity:
 Qwen3-30B-A3B uses 96~KB of bfloat16 (BF16) KV per token across all layers,
-or 48~KB per rank at tensor-parallel degree~2 (TP~2). Capacity limits arise
-at two levels: GPU KV memory bounds active concurrency, whereas external DRAM
-and NVMe determine how much history survives before eviction forces recomputation.
+or 48~KB per rank at tensor-parallel degree~2 (TP~2). Capacity limits arise at two levels: GPU KV memory bounds active
+concurrency, whereas external DRAM and NVMe govern how much history
+survives eviction.
 
 Existing serving systems mitigate these capacity limits through sharing and
 offloading:
@@ -68,19 +68,21 @@ lengths without letting host readback block concurrent loads. Finally,
 restoring external chunks through a contiguous buffer adds a scatter pass into
 paged GPU memory.
 
-KVFold compresses BF16 KV losslessly by keeping low bytes verbatim (7.97 of
-8 bits of entropy) and coding high bytes with fixed-width two-level symbols
-from offline-calibrated per-head codebooks. In Qwen3-30B-A3B, the seven most
-frequent high-byte values cover about 94\% of occurrences and the top 14 cover
-99.81\%. Pool mode increases GPU concurrency, while tier mode expands external
-history retention.
+Building on our lossless BF16 KV compression framework
+LoomKV~\cite{loomkv}, KVFold turns pool and tier compression into an
+interactive demonstration console for multi-turn LLM agents. Both modes keep
+low bytes verbatim (7.97 of 8 bits of entropy) and code high bytes with
+offline-calibrated, per-head two-level tables---where the top 7 values cover
+about 94\% of occurrences on Qwen3-30B-A3B and the top 14 cover 99.81\%.
+Through live prefix workflows, block-level integrity inspection, and recorded
+bottleneck comparisons, attendees evaluate two modes:
 \begin{itemize}
 \item \emph{Pool mode} keeps completed blocks compressed inside smaller
 shared-budget GPU pages. Decode attention fuses register decompression with
 tensor-core computation. The worker exports the same records to LMCache unchanged.
 \item \emph{Tier mode} retains native BF16 GPU pages and stock attention
-kernels. LMCache uses deferred length readback to store exact-length compressed
-objects in DRAM and NVMe and restores chunks directly into paged GPU memory.
+kernels. LMCache defers length readback, stores exact-length compressed
+objects in DRAM and NVMe, and restores chunks directly into GPU pages.
 \end{itemize}
 
 \section{KVFold Architecture}
@@ -91,12 +93,12 @@ GPU, PCIe, and external cache tiers. Unmodified vLLM (v0.30) schedules requests
 and allocates 128-token logical blocks, while the LMCache server (v0.5.6)
 accesses engine blocks over CUDA IPC and manages L1~DRAM and L2~NVMe lookup,
 LRU eviction, write-through, and prefetch. The two modes differ in where compression sits on this path. In pool mode
-(Fig.~\ref{fig:architecture}a), an out-of-tree attention plugin manages
-compression inside the vLLM worker, so LMCache stores exported records over
-PCIe without re-encoding. In tier mode (Fig.~\ref{fig:architecture}b), vLLM
-runs stock FlashAttention-3 (FA3)~\cite{fa3neurips} untouched while LMCache
-invokes KVFold's GPU codec on saves and restores, transferring incompressible
-chunks as raw BF16.
+(Fig.~\ref{fig:architecture}a), an out-of-tree attention plugin compresses
+blocks inside the vLLM worker, so LMCache stores exported records over PCIe
+without re-encoding. In tier mode (Fig.~\ref{fig:architecture}b), vLLM runs
+stock FlashAttention-3 (FA3)~\cite{fa3neurips} untouched while LMCache
+invokes KVFold's GPU codec on saves and restores, keeping incompressible
+chunks in raw BF16.
 
 \begin{figure*}[t]
 \centering
@@ -134,8 +136,8 @@ decompression stays loop-free.
 and $E$ are calibrated primary and extended tables (tier mode uses 3+3 for
 register \texttt{PRMT} lookup). Raw patches store (slot, byte).
 (b)~A 128-token pool record versus 32,768~B of raw BF16. Here 1~KB = 1,024~B.
-The variable region is drawn at its mean size (550~B, capped at 2,048~B)
-and enlarged below.}
+The variable region is drawn at mean size (550~B, 2,048~B cap) and enlarged
+below.}
 \label{fig:record}
 \end{figure}
 
@@ -215,28 +217,31 @@ exact-length L1~DRAM objects, and writes through to L2~NVMe. Loads never
 wait for this \emph{deferred length readback}.
 On loads, two CUDA streams rotate four buffers to overlap PCIe DMA with
 multi-process GPU decompression. Warps use branchless \texttt{PRMT} lookup to
-restore tiles directly into scattered GPU pages. Batches with raw chunks or
-partially shared leading chunks use scratch space.
+restore tiles directly into scattered GPU pages. Batches with raw or partially shared leading chunks use scratch space.
 
-To measure scatter cost, we restored 256 chunks (3.0~GB of Qwen3-30B-A3B KV)
-on one H800 SXM. SplitZip decoded at 1,215~GB/s into a contiguous buffer.
-Including the scatter into GPU pages reduced throughput to 671~GB/s
-(76.8\% of BF16 size). KVFold restored directly into GPU pages at
-1,182~GB/s (70.9\%). In end-to-end tests, raw and tier modes produced
-identical greedy output tokens on Qwen3-30B-A3B and GLM-4-9B.
+In our 256-chunk (3.0~GB) H800 SXM restore benchmark from
+LoomKV~\cite{loomkv}, SplitZip decoded at 1,215~GB/s into a contiguous
+buffer, but scattering into GPU pages reduced throughput to 671~GB/s
+(76.8\% of BF16 size); our direct-to-page tier codec instead reached
+1,182~GB/s (70.9\%). In end-to-end checks, raw and tier modes produced
+identical greedy outputs on Qwen3-30B-A3B and GLM-4-9B.
 
 \section{Demonstration Plan}
 \label{sec:demo}
-In the KVFold Console (Fig.~\ref{fig:views}, panel~1), attendees run four
-live requests on a preset Python debugging prompt using Qwen3-4B in pool mode
-(one H800 PCIe GPU, BF16 weights and KV). The recorded views relate GPU
-capacity to request queues (panel~2) and external cache capacity to history
-retention (panel~3). Both use Claude Code sessions from the InferenceX AgentX
-benchmark~\cite{agentx} on Qwen3-30B-A3B (FP8 weights, BF16 KV, two H800
-SXM GPUs, TP~2). Here $P$ counts live root sessions and a FIFO proxy admits
-up to $S$ concurrent requests. For these runs, engine time to first token
-(TTFT) excludes proxy wait. Goodput counts requests per minute with engine
-TTFT $\le 2$~s and mean inter-token latency $\le 40$~ms.
+Unlike our systems evaluation in LoomKV~\cite{loomkv}, the KVFold Console
+makes lossless KV compression directly observable and interactive. In
+panel~1 (Fig.~\ref{fig:views}), attendees drive four live requests on a
+preset Python debugging prompt using Qwen3-4B in pool mode (one H800 PCIe
+GPU, BF16 weights and KV), tracing prefix reuse, invalidation, DRAM
+restoration, and bit-exact block verification in real time.
+Panels~2--3 and Table~\ref{tab:tiers} relate GPU capacity to request queues
+and external capacity to history retention in recorded replays of
+InferenceX AgentX~\cite{agentx} Claude Code sessions (Qwen3-30B-A3B, FP8
+weights, BF16 KV, two H800 SXM GPUs, TP~2).
+Across these runs, $P$ counts live root sessions, a
+FIFO proxy admits up to $S$ concurrent requests, engine time to first token
+(TTFT) excludes proxy wait, and goodput measures requests per minute with
+engine TTFT $\le 2$~s and mean inter-token latency $\le 40$~ms.
 
 \subsection*{Live Prefix Reuse and Restoration}
 In the run shown in panel~1, \emph{Build} computes all 534 prompt tokens and
@@ -259,7 +264,7 @@ scratch store. \mbox{The \emph{KV Inspector}}
 shows its footprint (18.00~MB BF16, 12.73~MB encoded, 70.7\%). Attendees can
 expand the Inspector to compare the SHA-256 digests of the BF16 values decoded
 before export and after re-import. In this run, the digests match, and a
-value-by-value comparison finds no differences across the 36 layers.
+value-by-value check finds all 36 layers identical.
 
 \subsection*{GPU Capacity for Request Concurrency}
 The recorded views show how serving metrics guide mode selection. When
